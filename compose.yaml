@@ -1,0 +1,49 @@
+# Infrastructure Aux Claviers Citoyens : API Spring Boot + PostgreSQL.
+# Paramétrage par variables d'environnement : .env (committé, valeurs de dev)
+# surchargé par .env.<environnement>.local (non committé). Voir DEPLOIEMENT.md.
+# Le schéma de la base est créé par l'API au démarrage (migrations Flyway).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB requis}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      # Exposé uniquement en local (psql, DBeaver...) ; l'API passe par le réseau interne.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  api:
+    build: ./api
+    image: acc-api:${API_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DATABASE_USER: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DONNEES_DEMO: ${DONNEES_DEMO:-true}
+      SERVER_PORT: 8080
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      INSCRIPTIONS_OUVERTES: ${INSCRIPTIONS_OUVERTES:-true}
+      CORS_ORIGINES: ${CORS_ORIGINES:-http://localhost:5173}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-8h}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:

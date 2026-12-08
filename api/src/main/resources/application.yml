@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: acc-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/acc}
+    username: ${DATABASE_USER:acc}
+    password: ${DATABASE_PASSWORD:acc}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+  flyway:
+    locations: classpath:db/migration
+    placeholders:
+      # Insère le jeu de données de démonstration (R__donnees_demo.sql) si true
+      donnees_demo: ${DONNEES_DEMO:true}
+  session:
+    jdbc:
+      initialize-schema: never
+    timeout: ${SESSION_TIMEOUT:8h}
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: ACC_SESSION
+        http-only: true
+        same-site: strict
+        secure: ${SESSION_COOKIE_SECURE:false}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  inscriptions-ouvertes: ${INSCRIPTIONS_OUVERTES:true}
+  cors-origines: ${CORS_ORIGINES:http://localhost:5173}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    mot-de-passe: ${ADMIN_MOT_DE_PASSE:}
