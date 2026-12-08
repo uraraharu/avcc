@@ -1,100 +1,77 @@
 package fr.acc.api.tournoi;
 
-import fr.acc.api.common.Ids;
 import fr.acc.api.common.RequeteInvalideException;
 import fr.acc.api.common.RessourceIntrouvableException;
 import fr.acc.api.equipe.EquipeRepository;
 import fr.acc.api.jeu.Jeu;
-import fr.acc.api.jeu.JeuRepository;
 import fr.acc.api.jeu.JeuService;
-import fr.acc.api.match.MatchRepository;
-import fr.acc.api.round.RoundRepository;
 import fr.acc.api.round.RoundService;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class TournoiService {
 
     private final TournoiRepository tournois;
-    private final JeuRepository jeux;
     private final JeuService jeuService;
     private final RoundService roundService;
     private final EquipeRepository equipes;
-    private final RoundRepository rounds;
-    private final MatchRepository matchs;
 
-    public TournoiService(TournoiRepository tournois, JeuRepository jeux, JeuService jeuService,
-                          RoundService roundService, EquipeRepository equipes, RoundRepository rounds,
-                          MatchRepository matchs) {
+    public TournoiService(TournoiRepository tournois, JeuService jeuService, RoundService roundService,
+                          EquipeRepository equipes) {
         this.tournois = tournois;
-        this.jeux = jeux;
         this.jeuService = jeuService;
         this.roundService = roundService;
         this.equipes = equipes;
-        this.rounds = rounds;
-        this.matchs = matchs;
     }
 
+    @Transactional(readOnly = true)
     public List<TournoiResume> lister() {
-        List<Tournoi> tous = tournois.findAll();
-        Map<String, Jeu> jeuxParId = jeux.findAllById(tous.stream().map(Tournoi::jeuId).distinct().toList())
-                .stream().collect(Collectors.toMap(Jeu::id, Function.identity()));
-        return tous.stream().map(t -> TournoiResume.de(t, jeuxParId.get(t.jeuId()))).toList();
+        return tournois.findAllAvecJeu().stream().map(TournoiResume::de).toList();
     }
 
-    public Tournoi trouver(String id) {
-        return tournois.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Tournoi", id));
-    }
-
-    public TournoiResponse obtenir(String id) {
-        Tournoi tournoi = trouver(id);
-        Jeu jeu = jeux.findById(tournoi.jeuId()).orElse(null);
-        return TournoiResponse.de(tournoi, jeu, roundService.lister(id));
+    @Transactional(readOnly = true)
+    public TournoiResponse obtenir(UUID id) {
+        return TournoiResponse.de(trouver(id), roundService.lister(id));
     }
 
     public TournoiResponse creer(CreerTournoiRequest requete) {
-        jeuService.obtenir(requete.jeuId());
+        Jeu jeu = jeuService.trouver(requete.jeuId());
         verifierDates(requete.dateDebut(), requete.dateFin());
         boolean actif = requete.actif() == null || requete.actif();
-        Tournoi tournoi = tournois.save(new Tournoi(Ids.nouveau(), requete.nom().trim(), actif,
-                requete.dateDebut(), requete.dateFin(), requete.jeuId(), requete.nombreEquipes()));
-        return obtenir(tournoi.id());
+        Tournoi tournoi = tournois.save(new Tournoi(UUID.randomUUID(), requete.nom().trim(), actif,
+                requete.dateDebut(), requete.dateFin(), jeu, requete.nombreEquipes()));
+        return TournoiResponse.de(tournoi, List.of());
     }
 
-    public TournoiResponse modifier(String id, ModifierTournoiRequest requete) {
-        Tournoi actuel = trouver(id);
-        if (requete.jeuId() != null) {
-            jeuService.obtenir(requete.jeuId());
-        }
-        int nombreEquipes = requete.nombreEquipes() == null ? actuel.nombreEquipes() : requete.nombreEquipes();
-        if (nombreEquipes < equipes.countByTournoiId(id)) {
+    public TournoiResponse modifier(UUID id, ModifierTournoiRequest requete) {
+        Tournoi tournoi = trouver(id);
+        Jeu jeu = requete.jeuId() == null ? tournoi.getJeu() : jeuService.trouver(requete.jeuId());
+        int nombreEquipes = requete.nombreEquipes() == null ? tournoi.getNombreEquipes() : requete.nombreEquipes();
+        if (nombreEquipes < equipes.countByTournoi_Id(id)) {
             throw new RequeteInvalideException("Le nombre d'équipes est inférieur au nombre d'équipes inscrites");
         }
-        Tournoi modifie = new Tournoi(
-                actuel.id(),
-                requete.nom() == null ? actuel.nom() : requete.nom().trim(),
-                requete.actif() == null ? actuel.actif() : requete.actif(),
-                requete.dateDebut() == null ? actuel.dateDebut() : requete.dateDebut(),
-                requete.dateFin() == null ? actuel.dateFin() : requete.dateFin(),
-                requete.jeuId() == null ? actuel.jeuId() : requete.jeuId(),
-                nombreEquipes);
-        verifierDates(modifie.dateDebut(), modifie.dateFin());
-        tournois.save(modifie);
-        return obtenir(id);
+        LocalDate debut = requete.dateDebut() == null ? tournoi.getDateDebut() : requete.dateDebut();
+        LocalDate fin = requete.dateFin() == null ? tournoi.getDateFin() : requete.dateFin();
+        verifierDates(debut, fin);
+        tournoi.modifier(
+                requete.nom() == null ? tournoi.getNom() : requete.nom().trim(),
+                requete.actif() == null ? tournoi.isActif() : requete.actif(),
+                debut, fin, jeu, nombreEquipes);
+        return TournoiResponse.de(tournoi, roundService.lister(id));
     }
 
-    /** Supprime le tournoi ainsi que ses équipes, rounds et matchs (qui n'existent pas en dehors). */
-    public void supprimer(String id) {
-        trouver(id);
-        matchs.deleteByTournoiId(id);
-        rounds.deleteByTournoiId(id);
-        equipes.deleteByTournoiId(id);
-        tournois.deleteById(id);
+    /** Supprime le tournoi ; ses équipes, rounds, matchs et scores suivent (ON DELETE CASCADE). */
+    public void supprimer(UUID id) {
+        tournois.delete(trouver(id));
+    }
+
+    public Tournoi trouver(UUID id) {
+        return tournois.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Tournoi", id.toString()));
     }
 
     private static void verifierDates(LocalDate debut, LocalDate fin) {

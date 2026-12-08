@@ -1,7 +1,6 @@
 package fr.acc.api.match;
 
 import fr.acc.api.common.ConflitException;
-import fr.acc.api.common.Ids;
 import fr.acc.api.common.RequeteInvalideException;
 import fr.acc.api.common.RessourceIntrouvableException;
 import fr.acc.api.equipe.EquipeRepository;
@@ -12,91 +11,88 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class MatchService {
 
     private final MatchRepository matchs;
     private final RoundService roundService;
     private final EquipeRepository equipes;
     private final TournoiRepository tournois;
-    private final MongoTemplate mongoTemplate;
 
     public MatchService(MatchRepository matchs, RoundService roundService, EquipeRepository equipes,
-                        TournoiRepository tournois, MongoTemplate mongoTemplate) {
+                        TournoiRepository tournois) {
         this.matchs = matchs;
         this.roundService = roundService;
         this.equipes = equipes;
         this.tournois = tournois;
-        this.mongoTemplate = mongoTemplate;
     }
 
-    public List<Match> lister(String tournoiId) {
+    @Transactional(readOnly = true)
+    public List<MatchResponse> lister(UUID tournoiId) {
         if (!tournois.existsById(tournoiId)) {
-            throw new RessourceIntrouvableException("Tournoi", tournoiId);
+            throw new RessourceIntrouvableException("Tournoi", tournoiId.toString());
         }
-        return matchs.findByTournoiIdOrderByNumeroAsc(tournoiId);
+        return matchs.findByRound_Tournoi_IdOrderByRound_NumeroAscNumeroAsc(tournoiId).stream()
+                .map(MatchResponse::de).toList();
     }
 
-    public Match obtenir(String tournoiId, String matchId) {
-        return matchs.findByIdAndTournoiId(matchId, tournoiId)
-                .orElseThrow(() -> new RessourceIntrouvableException("Match", matchId));
+    @Transactional(readOnly = true)
+    public MatchResponse obtenir(UUID tournoiId, UUID matchId) {
+        return MatchResponse.de(trouver(tournoiId, matchId));
     }
 
-    /** Crée un ou plusieurs matchs dans un round ; renvoie le round concerné. */
-    public Round creer(String roundId, List<CreerMatchRequest> requetes) {
+    /** Crée un ou plusieurs matchs dans un round. */
+    public void creer(UUID roundId, List<CreerMatchRequest> requetes) {
         Round round = roundService.trouver(roundId);
-        Set<Integer> numerosPris = matchs.findByRoundIdOrderByNumeroAsc(roundId).stream()
-                .map(Match::numero).collect(Collectors.toCollection(HashSet::new));
-        Set<String> ids = new HashSet<>();
+        Set<Integer> numerosPris = matchs.findByRound_Id(roundId).stream()
+                .map(Match::getNumero).collect(Collectors.toCollection(HashSet::new));
+        Set<UUID> ids = new HashSet<>();
         List<Match> nouveaux = requetes.stream().map(r -> versMatch(round, r)).toList();
         for (Match match : nouveaux) {
-            if (!numerosPris.add(match.numero())) {
-                throw new ConflitException("Le match n°" + match.numero() + " existe déjà dans ce round");
+            if (!numerosPris.add(match.getNumero())) {
+                throw new ConflitException("Le match n°" + match.getNumero() + " existe déjà dans ce round");
             }
-            if (!ids.add(match.id()) || matchs.existsById(match.id())) {
-                throw new RequeteInvalideException("Identifiant de match déjà utilisé : " + match.id());
+            if (!ids.add(match.getId()) || matchs.existsById(match.getId())) {
+                throw new RequeteInvalideException("Identifiant de match déjà utilisé : " + match.getId());
             }
         }
         matchs.saveAll(nouveaux);
-        return round;
     }
 
-    public Round supprimer(String roundId, String matchId) {
-        Round round = roundService.trouver(roundId);
-        matchs.findByIdAndRoundId(matchId, roundId)
-                .orElseThrow(() -> new RessourceIntrouvableException("Match", matchId));
-        matchs.deleteById(matchId);
-        return round;
+    public void supprimer(UUID roundId, UUID matchId) {
+        Match match = matchs.findByIdAndRound_Id(matchId, roundId)
+                .orElseThrow(() -> new RessourceIntrouvableException("Match", matchId.toString()));
+        matchs.delete(match);
     }
 
-    /** Enregistre le score d'une équipe dans un match (mise à jour atomique de l'élément du tableau). */
-    public void modifierScore(String tournoiId, String matchId, String equipeId, int score) {
-        Match match = obtenir(tournoiId, matchId);
-        if (!match.contientEquipe(equipeId)) {
-            throw new RessourceIntrouvableException("Équipe dans le match", equipeId);
+    /** Enregistre le score d'une équipe dans un match (mise à jour atomique). */
+    public void modifierScore(UUID tournoiId, UUID matchId, UUID equipeId, int score) {
+        trouver(tournoiId, matchId);
+        if (matchs.modifierScore(matchId, equipeId, score) == 0) {
+            throw new RessourceIntrouvableException("Équipe dans le match", equipeId.toString());
         }
-        mongoTemplate.updateFirst(
-                Query.query(Criteria.where("_id").is(matchId).and("scores.equipeId").is(equipeId)),
-                new Update().set("scores.$.score", score),
-                Match.class);
+    }
+
+    private Match trouver(UUID tournoiId, UUID matchId) {
+        return matchs.findByIdAndRound_Tournoi_Id(matchId, tournoiId)
+                .orElseThrow(() -> new RessourceIntrouvableException("Match", matchId.toString()));
     }
 
     private Match versMatch(Round round, CreerMatchRequest requete) {
-        Set<String> equipeIds = new LinkedHashSet<>(requete.equipeIds());
+        Set<UUID> equipeIds = new LinkedHashSet<>(requete.equipeIds());
         if (equipeIds.size() != requete.equipeIds().size()) {
             throw new RequeteInvalideException("Une équipe ne peut figurer qu'une fois dans un match");
         }
-        if (equipes.countByTournoiIdAndIdIn(round.tournoiId(), equipeIds) != equipeIds.size()) {
+        if (equipes.countByTournoi_IdAndIdIn(round.getTournoiId(), equipeIds) != equipeIds.size()) {
             throw new RequeteInvalideException("Toutes les équipes doivent appartenir au tournoi du round");
         }
-        List<ScoreEquipe> scores = equipeIds.stream().map(id -> new ScoreEquipe(id, 0)).toList();
-        return new Match(Ids.ouNouveau(requete.id()), round.tournoiId(), round.id(), requete.numero(), scores);
+        UUID id = requete.id() == null ? UUID.randomUUID() : requete.id();
+        return new Match(id, round, requete.numero(), List.copyOf(equipeIds));
     }
 }

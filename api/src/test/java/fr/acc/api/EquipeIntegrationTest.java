@@ -48,7 +48,7 @@ class EquipeIntegrationTest extends IntegrationTestBase {
         patchJson(url + "/" + a, Map.of("nom", "B")).andExpect(status().isConflict());
         postJson(url, Map.of("nom", "C")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Le tournoi est complet (2 équipes)"));
-        getJson("/api/tournois/inconnu/equipes").andExpect(status().isNotFound());
+        getJson("/api/tournois/" + INCONNU + "/equipes").andExpect(status().isNotFound());
     }
 
     @Test
@@ -59,13 +59,13 @@ class EquipeIntegrationTest extends IntegrationTestBase {
         String joueur = creerJoueur("ShadowFury");
 
         postSansCorps(url + "/" + a + "/joueurs/" + joueur).andExpect(status().isOk())
-                .andExpect(jsonPath("$.joueurIds", contains(joueur)));
-        postSansCorps(url + "/" + a + "/joueurs/" + joueur).andExpect(jsonPath("$.joueurIds", hasSize(1)));
+                .andExpect(jsonPath("$.joueurs[*].id", contains(joueur)));
+        postSansCorps(url + "/" + a + "/joueurs/" + joueur).andExpect(jsonPath("$.joueurs", hasSize(1)));
         postSansCorps(url + "/" + b + "/joueurs/" + joueur).andExpect(status().isConflict());
-        postSansCorps(url + "/" + a + "/joueurs/inconnu").andExpect(status().isNotFound());
+        postSansCorps(url + "/" + a + "/joueurs/" + INCONNU).andExpect(status().isNotFound());
 
         supprimer(url + "/" + a + "/joueurs/" + joueur).andExpect(status().isOk())
-                .andExpect(jsonPath("$.joueurIds", empty()));
+                .andExpect(jsonPath("$.joueurs", empty()));
         supprimer(url + "/" + a + "/joueurs/" + joueur).andExpect(status().isNotFound());
     }
 
@@ -79,6 +79,6 @@ class EquipeIntegrationTest extends IntegrationTestBase {
 
         postSansCorps(url + "/" + equipe + "/evenements/" + victoire).andExpect(jsonPath("$.points").value(3));
         postSansCorps(url + "/" + equipe + "/evenements/" + pentakill).andExpect(jsonPath("$.points").value(4));
-        postSansCorps(url + "/" + equipe + "/evenements/inconnu").andExpect(status().isNotFound());
+        postSansCorps(url + "/" + equipe + "/evenements/" + INCONNU).andExpect(status().isNotFound());
     }
 }

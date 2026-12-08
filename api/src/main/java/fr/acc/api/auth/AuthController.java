@@ -29,7 +29,7 @@ public class AuthController {
     @PostMapping("/connexion")
     public UtilisateurResponse connexion(@Valid @RequestBody ConnexionRequest requete,
                                          HttpServletRequest request, HttpServletResponse response) {
-        return UtilisateurResponse.de(authService.connecter(requete, request, response));
+        return authService.connecter(requete, request, response);
     }
 
     /** 201 + utilisateur si succès, 401 sinon. */
@@ -37,12 +37,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UtilisateurResponse inscription(@Valid @RequestBody InscriptionRequest requete,
                                            HttpServletRequest request, HttpServletResponse response) {
-        return UtilisateurResponse.de(authService.inscrire(requete, request, response));
+        return authService.inscrire(requete, request, response);
     }
 
     @GetMapping("/moi")
     public UtilisateurResponse moi(Authentication authentication) {
-        return UtilisateurResponse.de(authService.utilisateurCourant(authentication));
+        return authService.utilisateurCourant(authentication);
     }
 
     @PostMapping("/deconnexion")

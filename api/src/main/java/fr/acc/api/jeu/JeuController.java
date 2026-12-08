@@ -3,6 +3,7 @@ package fr.acc.api.jeu;
 import fr.acc.api.common.MessageResponse;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,28 +26,28 @@ public class JeuController {
     }
 
     @GetMapping
-    public List<Jeu> lister() {
+    public List<JeuResponse> lister() {
         return jeuService.lister();
     }
 
     @GetMapping("/{id}")
-    public Jeu obtenir(@PathVariable String id) {
+    public JeuResponse obtenir(@PathVariable UUID id) {
         return jeuService.obtenir(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Jeu creer(@Valid @RequestBody CreerJeuRequest requete) {
+    public JeuResponse creer(@Valid @RequestBody CreerJeuRequest requete) {
         return jeuService.creer(requete);
     }
 
     @PatchMapping("/{id}")
-    public Jeu modifier(@PathVariable String id, @Valid @RequestBody ModifierJeuRequest requete) {
+    public JeuResponse modifier(@PathVariable UUID id, @Valid @RequestBody ModifierJeuRequest requete) {
         return jeuService.modifier(id, requete);
     }
 
     @DeleteMapping("/{id}")
-    public MessageResponse supprimer(@PathVariable String id) {
+    public MessageResponse supprimer(@PathVariable UUID id) {
         jeuService.supprimer(id);
         return new MessageResponse("Jeu supprimé");
     }

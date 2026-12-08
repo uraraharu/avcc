@@ -1,13 +1,25 @@
 spring:
   application:
     name: acc-api
-  data:
-    mongodb:
-      uri: ${MONGODB_URI:mongodb://localhost:27017/acc}
-      auto-index-creation: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/acc}
+    username: ${DATABASE_USER:acc}
+    password: ${DATABASE_PASSWORD:acc}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+  flyway:
+    locations: classpath:db/migration
+    placeholders:
+      # Insère le jeu de données de démonstration (R__donnees_demo.sql) si true
+      donnees_demo: ${DONNEES_DEMO:true}
   session:
-    mongodb:
-      collection-name: sessions
+    jdbc:
+      initialize-schema: never
     timeout: ${SESSION_TIMEOUT:8h}
   jackson:
     default-property-inclusion: non_null

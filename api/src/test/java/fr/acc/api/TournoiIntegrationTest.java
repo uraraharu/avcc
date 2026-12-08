@@ -11,6 +11,7 @@ import fr.acc.api.round.RoundRepository;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,7 +52,8 @@ class TournoiIntegrationTest extends IntegrationTestBase {
         Map<String, Object> base = new HashMap<>(Map.of("nom", "T", "jeuId", jeuId, "nombreEquipes", 2));
 
         postJson("/api/tournois", avec(base, "nombreEquipes", 1)).andExpect(status().isBadRequest());
-        postJson("/api/tournois", avec(base, "jeuId", "inconnu")).andExpect(status().isNotFound());
+        postJson("/api/tournois", avec(base, "jeuId", INCONNU)).andExpect(status().isNotFound());
+        postJson("/api/tournois", avec(base, "jeuId", "pas-un-uuid")).andExpect(status().isBadRequest());
         postJson("/api/tournois", avec(base, "dateDebut", "2026-04-01")).andExpect(status().isBadRequest());
         Map<String, Object> datesInversees = avec(base, "dateDebut", "10/04/2026");
         datesInversees.put("dateFin", "01/04/2026");
@@ -77,8 +79,8 @@ class TournoiIntegrationTest extends IntegrationTestBase {
         creerEquipe(id, "B");
         creerEquipe(id, "C");
         patchJson("/api/tournois/" + id, Map.of("nombreEquipes", 2)).andExpect(status().isBadRequest());
-        patchJson("/api/tournois/" + id, Map.of("jeuId", "inconnu")).andExpect(status().isNotFound());
-        patchJson("/api/tournois/inconnu", Map.of("nom", "X")).andExpect(status().isNotFound());
+        patchJson("/api/tournois/" + id, Map.of("jeuId", INCONNU)).andExpect(status().isNotFound());
+        patchJson("/api/tournois/" + INCONNU, Map.of("nom", "X")).andExpect(status().isNotFound());
     }
 
     @Test
@@ -88,7 +90,7 @@ class TournoiIntegrationTest extends IntegrationTestBase {
         String a = creerEquipe(id, "A");
         String b = creerEquipe(id, "B");
         postJson("/api/tournois/" + id + "/rounds", List.of(Map.of("numero", 1))).andExpect(status().isCreated());
-        String roundId = rounds.findByTournoiIdOrderByNumeroAsc(id).get(0).id();
+        String roundId = rounds.findByTournoi_IdOrderByNumeroAsc(UUID.fromString(id)).get(0).getId().toString();
         postJson("/api/rounds/" + roundId + "/matchs", Map.of("numero", 1, "equipeIds", List.of(a, b)))
                 .andExpect(status().isCreated());
 
@@ -96,9 +98,11 @@ class TournoiIntegrationTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.message").value("Tournoi supprimé"));
 
         getJson("/api/tournois/" + id).andExpect(status().isNotFound());
-        assertThat(equipes.findByTournoiId(id)).isEmpty();
-        assertThat(rounds.findByTournoiIdOrderByNumeroAsc(id)).isEmpty();
-        assertThat(matchs.findByTournoiIdOrderByNumeroAsc(id)).isEmpty();
+        UUID tournoiId = UUID.fromString(id);
+        assertThat(equipes.countByTournoi_Id(tournoiId)).isZero();
+        assertThat(rounds.findByTournoi_IdOrderByNumeroAsc(tournoiId)).isEmpty();
+        assertThat(matchs.findByRound_Tournoi_IdOrderByRound_NumeroAscNumeroAsc(tournoiId)).isEmpty();
+        assertThat(jdbcTemplate.queryForObject("select count(*) from scores", Integer.class)).isZero();
     }
 
     private static Map<String, Object> avec(Map<String, Object> base, String cle, Object valeur) {

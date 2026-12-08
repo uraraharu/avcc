@@ -15,14 +15,15 @@ class UtilisateurIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    @DisplayName("consultation d'un utilisateur : réservée aux connectés, 404 si inconnu")
+    @DisplayName("consultation d'un utilisateur : réservée aux connectés, 404 si inconnu, 400 si id mal formé")
     void obtenir() throws Exception {
         String id = monId();
         mockMvc.perform(get("/api/utilisateurs/" + id).cookie(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("orga@acc.test"));
         mockMvc.perform(get("/api/utilisateurs/" + id)).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/utilisateurs/inconnu").cookie(session)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/utilisateurs/" + INCONNU).cookie(session)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/utilisateurs/pas-un-uuid").cookie(session)).andExpect(status().isBadRequest());
     }
 
     @Test

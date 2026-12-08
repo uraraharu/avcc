@@ -2,7 +2,7 @@ package fr.acc.api.auth;
 
 import fr.acc.api.common.ConflitException;
 import fr.acc.api.config.AppProperties;
-import fr.acc.api.utilisateur.Utilisateur;
+import fr.acc.api.utilisateur.UtilisateurResponse;
 import fr.acc.api.utilisateur.UtilisateurService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -12,13 +12,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
 
 /**
  * Authentification par session : en cas de succès, l'authentification est stockée dans la session HTTP
- * (persistée dans MongoDB via Spring Session). Le cookie de session devient le jeton d'authentification.
+ * (persistée en base via Spring Session JDBC). Le cookie de session devient le jeton d'authentification.
  */
 @Service
 public class AuthService {
@@ -39,32 +38,33 @@ public class AuthService {
     }
 
     /** Vérifie les identifiants ; lève une AuthenticationException (→ 401) si invalides. */
-    public Utilisateur connecter(ConnexionRequest requete, HttpServletRequest request, HttpServletResponse response) {
+    public UtilisateurResponse connecter(ConnexionRequest requete, HttpServletRequest request,
+                                        HttpServletResponse response) {
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(requete.email(), requete.motDePasse()));
         stockerEnSession(authentication, request, response);
-        return utilisateurService.obtenir(authentication.getName());
+        return utilisateurCourant(authentication);
     }
 
     /** Le contrat d'API impose un 401 en cas d'échec (inscriptions fermées, e-mail déjà utilisé). */
-    public Utilisateur inscrire(InscriptionRequest requete, HttpServletRequest request, HttpServletResponse response) {
+    public UtilisateurResponse inscrire(InscriptionRequest requete, HttpServletRequest request,
+                                       HttpServletResponse response) {
         if (!properties.inscriptionsOuvertes()) {
             throw new BadCredentialsException("Les inscriptions sont fermées");
         }
-        Utilisateur cree;
+        UtilisateurResponse cree;
         try {
             cree = utilisateurService.creer(requete.email(), requete.motDePasse(), requete.nom());
         } catch (ConflitException e) {
             throw new BadCredentialsException(e.getMessage(), e);
         }
-        UserDetails details = UtilisateurDetailsService.versUserDetails(cree);
         stockerEnSession(UsernamePasswordAuthenticationToken.authenticated(
-                details.getUsername(), null, details.getAuthorities()), request, response);
+                cree.id().toString(), null, UtilisateurDetailsService.ROLES_ADMIN), request, response);
         return cree;
     }
 
-    public Utilisateur utilisateurCourant(Authentication authentication) {
-        return utilisateurService.obtenir(authentication.getName());
+    public UtilisateurResponse utilisateurCourant(Authentication authentication) {
+        return utilisateurService.obtenir(UtilisateurDetailsService.idUtilisateur(authentication.getName()));
     }
 
     private void stockerEnSession(Authentication authentication,

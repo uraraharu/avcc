@@ -1,16 +1,19 @@
 package fr.acc.api.jeu;
 
 import fr.acc.api.common.ConflitException;
-import fr.acc.api.common.Ids;
 import fr.acc.api.common.RequeteInvalideException;
 import fr.acc.api.common.RessourceIntrouvableException;
 import fr.acc.api.tournoi.TournoiRepository;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class JeuService {
 
     private final JeuRepository jeux;
@@ -21,47 +24,55 @@ public class JeuService {
         this.tournois = tournois;
     }
 
-    public List<Jeu> lister() {
-        return jeux.findAll();
+    @Transactional(readOnly = true)
+    public List<JeuResponse> lister() {
+        return jeux.findAll().stream().map(JeuResponse::de).toList();
     }
 
-    public Jeu obtenir(String id) {
-        return jeux.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Jeu", id));
+    @Transactional(readOnly = true)
+    public JeuResponse obtenir(UUID id) {
+        return JeuResponse.de(trouver(id));
     }
 
-    public Jeu creer(CreerJeuRequest requete) {
-        return jeux.save(new Jeu(Ids.nouveau(), requete.titre().trim(), requete.imageUrl(),
-                normaliserEvenements(requete.evenements())));
+    public Jeu trouver(UUID id) {
+        return jeux.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Jeu", id.toString()));
     }
 
-    public Jeu modifier(String id, ModifierJeuRequest requete) {
-        Jeu actuel = obtenir(id);
-        return jeux.save(new Jeu(
-                actuel.id(),
-                requete.titre() == null ? actuel.titre() : requete.titre().trim(),
-                requete.imageUrl() == null ? actuel.imageUrl() : requete.imageUrl(),
-                requete.evenements() == null ? actuel.evenements() : normaliserEvenements(requete.evenements())));
+    public JeuResponse creer(CreerJeuRequest requete) {
+        Jeu jeu = new Jeu(UUID.randomUUID(), requete.titre().trim(), requete.imageUrl());
+        jeu.remplacerEvenements(verifierEvenements(requete.evenements()));
+        return JeuResponse.de(jeux.save(jeu));
     }
 
-    public void supprimer(String id) {
-        obtenir(id);
-        if (tournois.existsByJeuId(id)) {
+    public JeuResponse modifier(UUID id, ModifierJeuRequest requete) {
+        Jeu jeu = trouver(id);
+        jeu.modifier(
+                requete.titre() == null ? jeu.getTitre() : requete.titre().trim(),
+                requete.imageUrl() == null ? jeu.getImageUrl() : requete.imageUrl());
+        if (requete.evenements() != null) {
+            jeu.remplacerEvenements(verifierEvenements(requete.evenements()));
+        }
+        return JeuResponse.de(jeux.saveAndFlush(jeu));
+    }
+
+    public void supprimer(UUID id) {
+        Jeu jeu = trouver(id);
+        if (tournois.existsByJeu_Id(id)) {
             throw new ConflitException("Ce jeu est utilisé par au moins un tournoi");
         }
-        jeux.deleteById(id);
+        jeux.delete(jeu);
     }
 
-    private static List<Evenement> normaliserEvenements(List<Evenement> evenements) {
+    private static List<EvenementDto> verifierEvenements(List<EvenementDto> evenements) {
         if (evenements == null) {
             return List.of();
         }
-        List<Evenement> resultat = evenements.stream().map(Evenement::avecId).toList();
-        Set<String> ids = new HashSet<>();
-        resultat.forEach(e -> {
-            if (!ids.add(e.id())) {
-                throw new RequeteInvalideException("Identifiant d'évènement en double : " + e.id());
+        Set<UUID> ids = new HashSet<>();
+        evenements.stream().map(EvenementDto::id).filter(Objects::nonNull).forEach(id -> {
+            if (!ids.add(id)) {
+                throw new RequeteInvalideException("Identifiant d'évènement en double : " + id);
             }
         });
-        return resultat;
+        return evenements;
     }
 }

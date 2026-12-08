@@ -5,6 +5,7 @@ import fr.acc.api.tournoi.TournoiService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,26 +29,26 @@ public class RoundController {
     }
 
     @GetMapping
-    public List<RoundResponse> lister(@PathVariable String tournoiId) {
+    public List<RoundResponse> lister(@PathVariable UUID tournoiId) {
         return roundService.lister(tournoiId);
     }
 
     @GetMapping("/{roundId}")
-    public RoundResponse obtenir(@PathVariable String tournoiId, @PathVariable String roundId) {
+    public RoundResponse obtenir(@PathVariable UUID tournoiId, @PathVariable UUID roundId) {
         return roundService.obtenir(tournoiId, roundId);
     }
 
     /** Corps : tableau JSON [{ "id": "...", "numero": 1 }, ...]. Renvoie le tournoi mis à jour. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TournoiResponse creer(@PathVariable String tournoiId,
+    public TournoiResponse creer(@PathVariable UUID tournoiId,
                                  @RequestBody @NotEmpty List<@Valid CreerRoundRequest> requetes) {
         roundService.creer(tournoiId, requetes);
         return tournoiService.obtenir(tournoiId);
     }
 
     @DeleteMapping("/{roundId}")
-    public TournoiResponse supprimer(@PathVariable String tournoiId, @PathVariable String roundId) {
+    public TournoiResponse supprimer(@PathVariable UUID tournoiId, @PathVariable UUID roundId) {
         roundService.supprimer(tournoiId, roundId);
         return tournoiService.obtenir(tournoiId);
     }

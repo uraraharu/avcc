@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Traduit les exceptions en réponses JSON homogènes, sans jamais exposer de détail interne. */
@@ -42,10 +43,16 @@ public class GestionExceptionHandler {
         return reponse(HttpStatus.CONFLICT, e.getMessage());
     }
 
-    /** Violation d'un index unique (ex. : deux requêtes simultanées avec le même e-mail). */
-    @ExceptionHandler(DuplicateKeyException.class)
-    public ResponseEntity<ApiError> doublon(DuplicateKeyException e) {
-        return reponse(HttpStatus.CONFLICT, "Cette ressource existe déjà");
+    /** Contrainte SQL violée (unicité, clé étrangère...), ex. : deux requêtes simultanées avec le même e-mail. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> integrite(DataIntegrityViolationException e) {
+        return reponse(HttpStatus.CONFLICT, "Opération incompatible avec les données existantes");
+    }
+
+    /** Paramètre d'URL mal formé (ex. : identifiant qui n'est pas un UUID). */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> parametreInvalide(MethodArgumentTypeMismatchException e) {
+        return reponse(HttpStatus.BAD_REQUEST, "Paramètre invalide : " + e.getName());
     }
 
     /** Validation des corps de type tableau JSON (rounds, matchs en lot). */

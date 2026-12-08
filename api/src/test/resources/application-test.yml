@@ -1,21 +1,10 @@
-de:
-  flapdoodle:
-    mongodb:
-      embedded:
-        version: 7.0.14
-
 spring:
-  data:
-    mongodb:
-      port: 27917
-      uri: mongodb://localhost:27917/acc-test
+  flyway:
+    placeholders:
+      donnees_demo: false
 
 app:
   inscriptions-ouvertes: true
   admin:
     email: admin@acc.test
     mot-de-passe: motdepasse-admin
-
-logging:
-  level:
-    org.mongodb.driver: warn

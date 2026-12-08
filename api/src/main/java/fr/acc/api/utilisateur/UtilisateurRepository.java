@@ -1,9 +1,10 @@
 package fr.acc.api.utilisateur;
 
 import java.util.Optional;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface UtilisateurRepository extends MongoRepository<Utilisateur, String> {
+public interface UtilisateurRepository extends JpaRepository<Utilisateur, UUID> {
 
     Optional<Utilisateur> findByEmail(String email);
 

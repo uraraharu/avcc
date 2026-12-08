@@ -3,6 +3,7 @@ package fr.acc.api.joueur;
 import fr.acc.api.common.MessageResponse;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +31,7 @@ public class JoueurController {
     }
 
     @GetMapping("/{id}")
-    public JoueurResponse obtenir(@PathVariable String id) {
+    public JoueurResponse obtenir(@PathVariable UUID id) {
         return joueurService.obtenir(id);
     }
 
@@ -41,12 +42,12 @@ public class JoueurController {
     }
 
     @PatchMapping("/{id}")
-    public JoueurResponse modifier(@PathVariable String id, @Valid @RequestBody JoueurRequest requete) {
+    public JoueurResponse modifier(@PathVariable UUID id, @Valid @RequestBody JoueurRequest requete) {
         return joueurService.modifier(id, requete);
     }
 
     @DeleteMapping("/{id}")
-    public MessageResponse supprimer(@PathVariable String id) {
+    public MessageResponse supprimer(@PathVariable UUID id) {
         joueurService.supprimer(id);
         return new MessageResponse("Joueur supprimé");
     }

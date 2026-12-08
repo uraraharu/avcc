@@ -8,5 +8,5 @@ import java.util.List;
 public record CreerJeuRequest(
         @NotBlank @Size(max = 100) String titre,
         @Size(max = 2048) String imageUrl,
-        List<@Valid Evenement> evenements) {
+        List<@Valid EvenementDto> evenements) {
 }

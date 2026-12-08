@@ -32,7 +32,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("nouveau@acc.test"))
                 .andExpect(jsonPath("$.motDePasseHash").doesNotExist());
-        assertThat(utilisateurs.findByEmail("nouveau@acc.test").orElseThrow().motDePasseHash())
+        assertThat(utilisateurs.findByEmail("nouveau@acc.test").orElseThrow().getMotDePasseHash())
                 .startsWith("$2").doesNotContain("motdepasse123");
     }
 
@@ -84,7 +84,7 @@ class AuthIntegrationTest extends IntegrationTestBase {
         adminInitializer.run(new DefaultApplicationArguments());
         adminInitializer.run(new DefaultApplicationArguments());
 
-        assertThat(utilisateurs.findAll()).filteredOn(u -> u.email().equals("admin@acc.test")).hasSize(1);
+        assertThat(utilisateurs.findAll()).filteredOn(u -> u.getEmail().equals("admin@acc.test")).hasSize(1);
         postAnonyme("/api/auth/connexion", Map.of("email", "admin@acc.test", "motDePasse", "motdepasse-admin"))
                 .andExpect(status().isOk());
     }

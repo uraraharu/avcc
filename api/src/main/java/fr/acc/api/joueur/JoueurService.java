@@ -1,17 +1,18 @@
 package fr.acc.api.joueur;
 
 import fr.acc.api.common.ConflitException;
-import fr.acc.api.common.Ids;
 import fr.acc.api.common.RequeteInvalideException;
 import fr.acc.api.common.RessourceIntrouvableException;
-import fr.acc.api.equipe.Equipe;
 import fr.acc.api.equipe.EquipeRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class JoueurService {
 
     private final JoueurRepository joueurs;
@@ -22,22 +23,19 @@ public class JoueurService {
         this.equipes = equipes;
     }
 
+    @Transactional(readOnly = true)
     public List<JoueurResponse> lister() {
-        List<Joueur> tous = joueurs.findAll();
-        List<String> ids = tous.stream().map(Joueur::id).toList();
-        List<Equipe> equipesConcernees = equipes.findByJoueurIdsIn(ids);
-        Map<String, List<String>> equipesParJoueur = ids.stream().collect(Collectors.toMap(
-                id -> id,
-                id -> equipesConcernees.stream().filter(e -> e.joueurIds().contains(id)).map(Equipe::id).toList()));
-        return tous.stream().map(j -> JoueurResponse.de(j, equipesParJoueur.get(j.id()))).toList();
+        Map<UUID, List<UUID>> equipesParJoueur = equipes.findAppartenances().stream()
+                .collect(Collectors.groupingBy(Appartenance::joueurId,
+                        Collectors.mapping(Appartenance::equipeId, Collectors.toList())));
+        return joueurs.findAll().stream()
+                .map(j -> JoueurResponse.de(j, equipesParJoueur.getOrDefault(j.getId(), List.of())))
+                .toList();
     }
 
-    public JoueurResponse obtenir(String id) {
+    @Transactional(readOnly = true)
+    public JoueurResponse obtenir(UUID id) {
         return versResponse(trouver(id));
-    }
-
-    public Joueur trouver(String id) {
-        return joueurs.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Joueur", id));
     }
 
     public JoueurResponse creer(JoueurRequest requete) {
@@ -46,30 +44,30 @@ public class JoueurService {
         }
         String tagname = requete.tagname().trim();
         verifierTagnameLibre(tagname);
-        return versResponse(joueurs.save(new Joueur(Ids.nouveau(), tagname, requete.avatarUrl())));
+        return versResponse(joueurs.save(new Joueur(UUID.randomUUID(), tagname, requete.avatarUrl())));
     }
 
-    public JoueurResponse modifier(String id, JoueurRequest requete) {
-        Joueur actuel = trouver(id);
-        String tagname = requete.tagname() == null ? actuel.tagname() : requete.tagname().trim();
-        if (!tagname.equals(actuel.tagname())) {
+    public JoueurResponse modifier(UUID id, JoueurRequest requete) {
+        Joueur joueur = trouver(id);
+        String tagname = requete.tagname() == null ? joueur.getTagname() : requete.tagname().trim();
+        if (!tagname.equals(joueur.getTagname())) {
             verifierTagnameLibre(tagname);
         }
-        String avatarUrl = requete.avatarUrl() == null ? actuel.avatarUrl() : requete.avatarUrl();
-        return versResponse(joueurs.save(new Joueur(actuel.id(), tagname, avatarUrl)));
+        joueur.modifier(tagname, requete.avatarUrl() == null ? joueur.getAvatarUrl() : requete.avatarUrl());
+        return versResponse(joueur);
     }
 
-    /** Supprime le joueur et le retire de toutes ses équipes. */
-    public void supprimer(String id) {
-        trouver(id);
-        equipes.findByJoueurIdsIn(List.of(id))
-                .forEach(e -> equipes.save(e.sansJoueur(id)));
-        joueurs.deleteById(id);
+    /** Supprime le joueur ; la clé étrangère le retire de ses équipes (ON DELETE CASCADE). */
+    public void supprimer(UUID id) {
+        joueurs.delete(trouver(id));
+    }
+
+    private Joueur trouver(UUID id) {
+        return joueurs.findById(id).orElseThrow(() -> new RessourceIntrouvableException("Joueur", id.toString()));
     }
 
     private JoueurResponse versResponse(Joueur joueur) {
-        List<String> equipeIds = equipes.findByJoueurIdsIn(List.of(joueur.id())).stream().map(Equipe::id).toList();
-        return JoueurResponse.de(joueur, equipeIds);
+        return JoueurResponse.de(joueur, equipes.findIdsByJoueurId(joueur.getId()));
     }
 
     private void verifierTagnameLibre(String tagname) {

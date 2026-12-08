@@ -15,11 +15,12 @@
     <artifactId>acc-api</artifactId>
     <version>1.0.0</version>
     <name>acc-api</name>
-    <description>API Aux Claviers Citoyens - gestion de tournois e-sport</description>
+    <description>API Aux Claviers Citoyens - gestion de tournois e-sport (PostgreSQL)</description>
 
     <properties>
         <java.version>21</java.version>
-        <flapdoodle.version>4.18.0</flapdoodle.version>
+        <zonky.version>2.6.0</zonky.version>
+        <zonky.postgres.version>2.1.0</zonky.postgres.version>
         <jacoco.version>0.8.12</jacoco.version>
     </properties>
 
@@ -30,7 +31,20 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -46,7 +60,7 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.session</groupId>
-            <artifactId>spring-session-data-mongodb</artifactId>
+            <artifactId>spring-session-jdbc</artifactId>
         </dependency>
 
         <dependency>
@@ -60,9 +74,15 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>de.flapdoodle.embed</groupId>
-            <artifactId>de.flapdoodle.embed.mongo.spring3x</artifactId>
-            <version>${flapdoodle.version}</version>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-database-spring-test</artifactId>
+            <version>${zonky.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
+            <version>${zonky.postgres.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

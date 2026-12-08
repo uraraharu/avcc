@@ -3,6 +3,7 @@ package fr.acc.api.tournoi;
 import fr.acc.api.common.MessageResponse;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +31,7 @@ public class TournoiController {
     }
 
     @GetMapping("/{id}")
-    public TournoiResponse obtenir(@PathVariable String id) {
+    public TournoiResponse obtenir(@PathVariable UUID id) {
         return tournoiService.obtenir(id);
     }
 
@@ -41,12 +42,12 @@ public class TournoiController {
     }
 
     @PatchMapping("/{id}")
-    public TournoiResponse modifier(@PathVariable String id, @Valid @RequestBody ModifierTournoiRequest requete) {
+    public TournoiResponse modifier(@PathVariable UUID id, @Valid @RequestBody ModifierTournoiRequest requete) {
         return tournoiService.modifier(id, requete);
     }
 
     @DeleteMapping("/{id}")
-    public MessageResponse supprimer(@PathVariable String id) {
+    public MessageResponse supprimer(@PathVariable UUID id) {
         tournoiService.supprimer(id);
         return new MessageResponse("Tournoi supprimé");
     }

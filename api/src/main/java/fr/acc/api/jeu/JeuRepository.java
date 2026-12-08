@@ -1,6 +1,7 @@
 package fr.acc.api.jeu;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface JeuRepository extends MongoRepository<Jeu, String> {
+public interface JeuRepository extends JpaRepository<Jeu, UUID> {
 }

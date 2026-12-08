@@ -1,6 +1,6 @@
 # Aux Claviers Citoyens — API de gestion de tournois e-sport
 
-API REST **Java 21 / Spring Boot 3 / MongoDB** pour gérer les tournois, jeux, équipes, joueurs, rounds et matchs
+API REST **Java 21 / Spring Boot 3 / PostgreSQL** pour gérer les tournois, jeux, équipes, joueurs, rounds et matchs
 du projet *Aux Claviers Citoyens*.
 
 - Déploiement (Docker Compose, variables d'environnement, remplissage de la base) : **[DEPLOIEMENT.md](DEPLOIEMENT.md)**
@@ -14,11 +14,11 @@ api/                      Code de l'API (Maven)
     auth/                 Connexion, inscription, session
     utilisateur/          Administrateurs
     jeu/  joueur/  tournoi/  equipe/  round/  match/
-    common/               Erreurs, identifiants, réponses communes
+    common/               Erreurs et réponses communes
     config/               Sécurité, propriétés
+  src/main/resources/db/migration/   Migrations Flyway : schéma, sessions, données de démo
   Dockerfile
-mongo/init/               Scripts d'initialisation et de remplissage de la base
-compose.yaml              Infrastructure (API + MongoDB)
+compose.yaml              Infrastructure (API + PostgreSQL)
 .env                      Variables par défaut (dev) — les .env.*.local ne sont pas committés
 .github/workflows/ci.yml  Intégration continue
 ```
@@ -29,14 +29,14 @@ et ses DTO (`CreerTournoiRequest`, `TournoiResponse`…).
 ## Authentification
 
 - Les **lectures (`GET`) sont libres** ; création, modification et suppression exigent un administrateur connecté.
-- La connexion ou l'inscription stocke l'authentification dans la **session HTTP**, persistée dans MongoDB
-  (collection `sessions`). Le cookie `ACC_SESSION` (`HttpOnly`, `SameSite=Strict`) est le jeton d'authentification :
+- La connexion ou l'inscription stocke l'authentification dans la **session HTTP**, persistée dans PostgreSQL
+  (tables `spring_session*`). Le cookie `ACC_SESSION` (`HttpOnly`, `SameSite=Strict`) est le jeton d'authentification :
   il faut le renvoyer à chaque requête (`credentials: "include"` côté front).
 - Mots de passe hachés avec BCrypt, entre 8 et 48 caractères.
 
 ## Contrat d'API
 
-Les dates sont au format `DD/MM/YYYY` et les identifiants sont des UUID. Les erreurs suivent le format
+Les dates sont au format `DD/MM/YYYY` et les identifiants sont des UUID (un identifiant mal formé renvoie 400). Les erreurs suivent le format
 `{ timestamp, status, error, message, champs? }` : 400 pour une donnée invalide, 401 si non authentifié,
 404 si la ressource est introuvable, 409 en cas de conflit (doublon, tournoi complet…).
 
@@ -93,7 +93,7 @@ Les **évènements** d'un jeu (ex. : victoire → 3 pts, pentakill → 1 pt bonu
 
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| GET | `/` | — | liste `{ id, tournoiId, nom, imageUrl, points, joueurIds }` |
+| GET | `/` | — | liste `{ id, tournoiId, nom, imageUrl, points, joueurs: [{ id, tagname, avatarUrl }] }` |
 | POST 🔒 | `/` | `{ nom, imageUrl? }` | 201 + équipe (409 si tournoi complet) |
 | GET | `/{equipeId}` | — | équipe |
 | PATCH 🔒 | `/{equipeId}` | `{ nom?, imageUrl? }` | équipe mise à jour |
@@ -127,8 +127,8 @@ Les **évènements** d'un jeu (ex. : victoire → 3 pts, pentakill → 1 pt bonu
 ## Développement local
 
 ```bash
-docker compose up -d mongo                 # MongoDB seul
+docker compose up -d postgres              # PostgreSQL seul
 cd api
-MONGODB_URI="mongodb://acc_app:dev-app-a-changer@localhost:27017/acc?authSource=acc" mvn spring-boot:run
-mvn verify                                 # tests + couverture (MongoDB embarqué, Docker non requis)
+DATABASE_PASSWORD=dev-acc-a-changer mvn spring-boot:run   # migrations Flyway au démarrage
+mvn verify                                 # tests + couverture (PostgreSQL embarqué, Docker non requis)
 ```

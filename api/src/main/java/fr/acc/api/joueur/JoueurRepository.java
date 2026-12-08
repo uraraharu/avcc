@@ -1,8 +1,9 @@
 package fr.acc.api.joueur;
 
-import org.springframework.data.mongodb.repository.MongoRepository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface JoueurRepository extends MongoRepository<Joueur, String> {
+public interface JoueurRepository extends JpaRepository<Joueur, UUID> {
 
     boolean existsByTagname(String tagname);
 }

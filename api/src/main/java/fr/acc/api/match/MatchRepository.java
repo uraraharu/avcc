@@ -2,19 +2,25 @@ package fr.acc.api.match;
 
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-public interface MatchRepository extends MongoRepository<Match, String> {
+public interface MatchRepository extends JpaRepository<Match, UUID> {
 
-    List<Match> findByTournoiIdOrderByNumeroAsc(String tournoiId);
+    List<Match> findByRound_Tournoi_IdOrderByRound_NumeroAscNumeroAsc(UUID tournoiId);
 
-    Optional<Match> findByIdAndTournoiId(String id, String tournoiId);
+    Optional<Match> findByIdAndRound_Tournoi_Id(UUID id, UUID tournoiId);
 
-    List<Match> findByRoundIdOrderByNumeroAsc(String roundId);
+    Optional<Match> findByIdAndRound_Id(UUID id, UUID roundId);
 
-    Optional<Match> findByIdAndRoundId(String id, String roundId);
+    List<Match> findByRound_Id(UUID roundId);
 
-    void deleteByRoundId(String roundId);
-
-    void deleteByTournoiId(String tournoiId);
+    /** Mise à jour atomique du score d'une équipe dans un match ; renvoie le nombre de lignes modifiées. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "update scores set score = :score where match_id = :matchId and equipe_id = :equipeId",
+            nativeQuery = true)
+    int modifierScore(@Param("matchId") UUID matchId, @Param("equipeId") UUID equipeId, @Param("score") int score);
 }

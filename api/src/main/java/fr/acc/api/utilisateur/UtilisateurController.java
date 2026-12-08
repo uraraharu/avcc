@@ -2,6 +2,7 @@ package fr.acc.api.utilisateur;
 
 import fr.acc.api.common.MessageResponse;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,18 +23,17 @@ public class UtilisateurController {
     }
 
     @GetMapping("/{id}")
-    public UtilisateurResponse obtenir(@PathVariable String id) {
-        return UtilisateurResponse.de(utilisateurService.obtenir(id));
+    public UtilisateurResponse obtenir(@PathVariable UUID id) {
+        return utilisateurService.obtenir(id);
     }
 
     @PatchMapping("/{id}")
-    public UtilisateurResponse modifier(@PathVariable String id,
-                                        @Valid @RequestBody ModifierUtilisateurRequest requete) {
-        return UtilisateurResponse.de(utilisateurService.modifier(id, requete));
+    public UtilisateurResponse modifier(@PathVariable UUID id, @Valid @RequestBody ModifierUtilisateurRequest requete) {
+        return utilisateurService.modifier(id, requete);
     }
 
     @PutMapping("/{id}/mot-de-passe")
-    public MessageResponse modifierMotDePasse(@PathVariable String id,
+    public MessageResponse modifierMotDePasse(@PathVariable UUID id,
                                               @Valid @RequestBody ModifierMotDePasseRequest requete) {
         utilisateurService.modifierMotDePasse(id, requete.motDePasse());
         return new MessageResponse("Mot de passe mis à jour");

@@ -45,6 +45,6 @@ class JoueurIntegrationTest extends IntegrationTestBase {
         getJson("/api/joueurs").andExpect(jsonPath("$[0].equipeIds", contains(equipeId)));
 
         supprimer("/api/joueurs/" + joueurId).andExpect(status().isOk());
-        getJson("/api/tournois/" + tournoiId + "/equipes/" + equipeId).andExpect(jsonPath("$.joueurIds", empty()));
+        getJson("/api/tournois/" + tournoiId + "/equipes/" + equipeId).andExpect(jsonPath("$.joueurs", empty()));
     }
 }

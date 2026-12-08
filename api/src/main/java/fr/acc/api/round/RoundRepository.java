@@ -2,13 +2,12 @@ package fr.acc.api.round;
 
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface RoundRepository extends MongoRepository<Round, String> {
+public interface RoundRepository extends JpaRepository<Round, UUID> {
 
-    List<Round> findByTournoiIdOrderByNumeroAsc(String tournoiId);
+    List<Round> findByTournoi_IdOrderByNumeroAsc(UUID tournoiId);
 
-    Optional<Round> findByIdAndTournoiId(String id, String tournoiId);
-
-    void deleteByTournoiId(String tournoiId);
+    Optional<Round> findByIdAndTournoi_Id(UUID id, UUID tournoiId);
 }

@@ -1,17 +1,48 @@
 package fr.acc.api.jeu;
 
-import fr.acc.api.common.Ids;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.util.UUID;
 
-/**
- * Évènement d'un jeu rapportant des points au classement (ex. : victoire → 3 pts, pentakill → 1 pt bonus).
- * Embarqué dans le document {@link Jeu}. L'id est généré s'il n'est pas fourni.
- */
-public record Evenement(String id, @NotBlank @Size(max = 100) String libelle, @NotNull Integer points) {
+/** Évènement d'un jeu rapportant des points au classement (ex. : victoire → 3 pts, pentakill → 1 pt bonus). */
+@Entity
+@Table(name = "evenements")
+public class Evenement {
 
-    Evenement avecId() {
-        return new Evenement(Ids.ouNouveau(id), libelle.trim(), points);
+    @Id
+    private UUID id;
+
+    @Column(nullable = false)
+    private String libelle;
+
+    private int points;
+
+    protected Evenement() {
+        // Requis par JPA
+    }
+
+    public Evenement(UUID id, String libelle, int points) {
+        this.id = id;
+        this.libelle = libelle;
+        this.points = points;
+    }
+
+    void modifier(String nouveauLibelle, int nouveauxPoints) {
+        this.libelle = nouveauLibelle;
+        this.points = nouveauxPoints;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getLibelle() {
+        return libelle;
+    }
+
+    public int getPoints() {
+        return points;
     }
 }

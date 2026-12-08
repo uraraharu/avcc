@@ -1,42 +1,101 @@
 package fr.acc.api.equipe;
 
+import fr.acc.api.joueur.Joueur;
+import fr.acc.api.tournoi.Tournoi;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.stream.Stream;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
+import java.util.Set;
+import java.util.UUID;
 
 /**
- * Équipe inscrite à un tournoi (n'existe pas en dehors). {@code points} est le total de points de
+ * Équipe inscrite à un tournoi (n'existe pas en dehors). {@code points} est le total des points de
  * classement remportés lors du tournoi, distinct des scores de match.
  */
-@Document("equipes")
-public record Equipe(
-        @Id String id,
-        @Indexed String tournoiId,
-        String nom,
-        String imageUrl,
-        int points,
-        @Indexed List<String> joueurIds) {
+@Entity
+@Table(name = "equipes")
+public class Equipe {
 
-    public Equipe {
-        joueurIds = joueurIds == null ? List.of() : List.copyOf(joueurIds);
+    @Id
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tournoi_id")
+    private Tournoi tournoi;
+
+    @Column(nullable = false)
+    private String nom;
+
+    @Column(name = "image_url")
+    private String imageUrl;
+
+    private int points;
+
+    @ManyToMany
+    @JoinTable(name = "equipe_joueurs",
+            joinColumns = @JoinColumn(name = "equipe_id"),
+            inverseJoinColumns = @JoinColumn(name = "joueur_id"))
+    @OrderBy("tagname")
+    private Set<Joueur> joueurs = new LinkedHashSet<>();
+
+    protected Equipe() {
+        // Requis par JPA
     }
 
-    public Equipe avecInfos(String nouveauNom, String nouvelleImageUrl) {
-        return new Equipe(id, tournoiId, nouveauNom, nouvelleImageUrl, points, joueurIds);
+    public Equipe(UUID id, Tournoi tournoi, String nom, String imageUrl) {
+        this.id = id;
+        this.tournoi = tournoi;
+        this.nom = nom;
+        this.imageUrl = imageUrl;
     }
 
-    public Equipe avecJoueur(String joueurId) {
-        if (joueurIds.contains(joueurId)) {
-            return this;
-        }
-        return new Equipe(id, tournoiId, nom, imageUrl, points,
-                Stream.concat(joueurIds.stream(), Stream.of(joueurId)).toList());
+    public void modifier(String nouveauNom, String nouvelleImageUrl) {
+        this.nom = nouveauNom;
+        this.imageUrl = nouvelleImageUrl;
     }
 
-    public Equipe sansJoueur(String joueurId) {
-        return new Equipe(id, tournoiId, nom, imageUrl, points,
-                joueurIds.stream().filter(j -> !j.equals(joueurId)).toList());
+    public void ajouterJoueur(Joueur joueur) {
+        joueurs.add(joueur);
+    }
+
+    public boolean retirerJoueur(UUID joueurId) {
+        return joueurs.removeIf(j -> j.getId().equals(joueurId));
+    }
+
+    public boolean contientJoueur(UUID joueurId) {
+        return joueurs.stream().anyMatch(j -> j.getId().equals(joueurId));
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getTournoiId() {
+        return tournoi.getId();
+    }
+
+    public String getNom() {
+        return nom;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public int getPoints() {
+        return points;
+    }
+
+    public List<Joueur> getJoueurs() {
+        return List.copyOf(joueurs);
     }
 }

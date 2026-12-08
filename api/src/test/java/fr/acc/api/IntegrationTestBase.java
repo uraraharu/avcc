@@ -9,28 +9,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
+import io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Map;
-import org.bson.Document;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Base des tests d'intégration : contexte complet, MongoDB embarqué, session réelle par cookie. */
+/** Base des tests d'intégration : contexte complet, PostgreSQL embarqué (Flyway), session réelle par cookie. */
 @SpringBootTest
+@AutoConfigureEmbeddedDatabase(provider = DatabaseProvider.ZONKY)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {
 
     protected static final String COOKIE_SESSION = "ACC_SESSION";
+
+    /** Identifiant bien formé mais absent de la base (→ 404). */
+    protected static final String INCONNU = UUID.randomUUID().toString();
+
+    private static final String TABLES = "utilisateurs, jeux, evenements, joueurs, tournois, equipes, "
+            + "equipe_joueurs, rounds, matchs, scores, spring_session, spring_session_attributes";
 
     @Autowired
     protected MockMvc mockMvc;
@@ -39,15 +48,14 @@ public abstract class IntegrationTestBase {
     protected ObjectMapper objectMapper;
 
     @Autowired
-    protected MongoTemplate mongoTemplate;
+    protected JdbcTemplate jdbcTemplate;
 
     /** Cookie de session d'un administrateur connecté, recréé avant chaque test. */
     protected Cookie session;
 
     @BeforeEach
     void viderBaseEtConnecter() throws Exception {
-        mongoTemplate.getCollectionNames()
-                .forEach(nom -> mongoTemplate.getCollection(nom).deleteMany(new Document()));
+        jdbcTemplate.execute("TRUNCATE " + TABLES + " CASCADE");
         session = inscrire("orga@acc.test", "motdepasse123");
     }
 

@@ -22,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # Tests d'intégration sur MongoDB embarqué + contrôle de couverture JaCoCo (>= 80 %)
+      # Tests d'intégration sur PostgreSQL embarqué (migrations Flyway) + contrôle de couverture JaCoCo (>= 80 %)
       - run: mvn -B verify
       - uses: actions/upload-artifact@v4
         if: always()

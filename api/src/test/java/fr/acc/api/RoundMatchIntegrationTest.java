@@ -1,6 +1,7 @@
 package fr.acc.api;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -61,7 +62,7 @@ class RoundMatchIntegrationTest extends IntegrationTestBase {
         String id = UUID.randomUUID().toString();
         postJson(rounds(), List.of(Map.of("id", id, "numero", 3), Map.of("id", id, "numero", 4)))
                 .andExpect(status().isBadRequest());
-        getJson("/api/tournois/inconnu/rounds").andExpect(status().isNotFound());
+        getJson("/api/tournois/" + INCONNU + "/rounds").andExpect(status().isNotFound());
     }
 
     @Test
@@ -80,8 +81,8 @@ class RoundMatchIntegrationTest extends IntegrationTestBase {
 
         String matchs = "/api/tournois/" + tournoiId + "/matchs";
         getJson(matchs).andExpect(jsonPath("$", hasSize(3)))
-                .andExpect(jsonPath("$[0].scores[0].equipeId").value(equipeA))
-                .andExpect(jsonPath("$[0].scores[0].score").value(0));
+                .andExpect(jsonPath("$[0].scores[*].equipeId", containsInAnyOrder(equipeA, equipeB)))
+                .andExpect(jsonPath("$[0].scores[*].score", contains(0, 0)));
         String matchId = lire(getJson(matchs)).get(0).get("id").asText();
         getJson(matchs + "/" + matchId).andExpect(jsonPath("$.roundId").value(roundId));
         getJson(rounds()).andExpect(jsonPath("$[0].matchIds", hasSize(3)));
@@ -104,9 +105,9 @@ class RoundMatchIntegrationTest extends IntegrationTestBase {
         postJson(url, Map.of("numero", 1, "equipeIds", List.of(equipeA))).andExpect(status().isBadRequest());
         postJson(url, Map.of("numero", 1, "equipeIds", List.of(equipeA, equipeB))).andExpect(status().isCreated());
         postJson(url, Map.of("numero", 1, "equipeIds", List.of(equipeA, equipeC))).andExpect(status().isConflict());
-        postJson("/api/rounds/inconnu/matchs", Map.of("numero", 1, "equipeIds", List.of(equipeA, equipeB)))
+        postJson("/api/rounds/" + INCONNU + "/matchs", Map.of("numero", 1, "equipeIds", List.of(equipeA, equipeB)))
                 .andExpect(status().isNotFound());
-        getJson("/api/tournois/inconnu/matchs").andExpect(status().isNotFound());
+        getJson("/api/tournois/" + INCONNU + "/matchs").andExpect(status().isNotFound());
     }
 
     @Test
@@ -120,8 +121,9 @@ class RoundMatchIntegrationTest extends IntegrationTestBase {
 
         putJson(url + equipeB, Map.of("score", 3)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Score mis à jour"));
-        getJson(matchs + "/" + matchId).andExpect(jsonPath("$.scores[1].score").value(3))
-                .andExpect(jsonPath("$.scores[0].score").value(0));
+        getJson(matchs + "/" + matchId)
+                .andExpect(jsonPath("$.scores[?(@.equipeId == '" + equipeB + "')].score", contains(3)))
+                .andExpect(jsonPath("$.scores[?(@.equipeId == '" + equipeA + "')].score", contains(0)));
 
         putJson(url + equipeC, Map.of("score", 1)).andExpect(status().isNotFound());
         putJson(url + equipeA, Map.of("score", -1)).andExpect(status().isBadRequest());
