@@ -1,5 +1,6 @@
 package fr.acc.api;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -11,7 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase.DatabaseProvider;
-import jakarta.servlet.http.Cookie;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,21 +26,20 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Base des tests d'intégration : contexte complet, PostgreSQL embarqué (Flyway), session réelle par cookie. */
+/** Base des tests d'intégration : contexte complet, PostgreSQL embarqué (Flyway), jeton JWT simulé. */
 @SpringBootTest
 @AutoConfigureEmbeddedDatabase(provider = DatabaseProvider.ZONKY)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 public abstract class IntegrationTestBase {
 
-    protected static final String COOKIE_SESSION = "ACC_SESSION";
-
     /** Identifiant bien formé mais absent de la base (→ 404). */
     protected static final String INCONNU = UUID.randomUUID().toString();
 
-    private static final String TABLES = "utilisateurs, jeux, evenements, joueurs, tournois, equipes, "
-            + "equipe_joueurs, rounds, matchs, scores, spring_session, spring_session_attributes";
+    private static final String TABLES = "jeux, evenements, joueurs, tournois, equipes, "
+            + "equipe_joueurs, rounds, matchs, scores";
 
     @Autowired
     protected MockMvc mockMvc;
@@ -50,20 +50,20 @@ public abstract class IntegrationTestBase {
     @Autowired
     protected JdbcTemplate jdbcTemplate;
 
-    /** Cookie de session d'un administrateur connecté, recréé avant chaque test. */
-    protected Cookie session;
+    /** Jeton Keycloak simulé d'un administrateur (rôle de realm "admin"), utilisé par les requêtes d'écriture. */
+    protected RequestPostProcessor session;
 
     @BeforeEach
-    void viderBaseEtConnecter() throws Exception {
+    void viderBaseEtConnecter() {
         jdbcTemplate.execute("TRUNCATE " + TABLES + " CASCADE");
-        session = inscrire("orga@acc.test", "motdepasse123");
+        session = jetonAdmin();
     }
 
-    protected Cookie inscrire(String email, String motDePasse) throws Exception {
-        return mockMvc.perform(post("/api/auth/inscription").contentType(MediaType.APPLICATION_JSON)
-                        .content(json(Map.of("email", email, "motDePasse", motDePasse))))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getCookie(COOKIE_SESSION);
+    protected static RequestPostProcessor jetonAdmin() {
+        return jwt()
+                .jwt(j -> j.subject("orga-id").claim("email", "orga@acc.test")
+                        .claim("realm_access", Map.of("roles", List.of("admin"))))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
     // --- Requêtes authentifiées / anonymes -------------------------------------------------------
@@ -140,6 +140,6 @@ public abstract class IntegrationTestBase {
     }
 
     private MockHttpServletRequestBuilder avecSession(MockHttpServletRequestBuilder requete) {
-        return session == null ? requete : requete.cookie(session);
+        return session == null ? requete : requete.with(session);
     }
 }

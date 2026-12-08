@@ -1,4 +1,4 @@
-# Infrastructure Aux Claviers Citoyens : API Spring Boot + PostgreSQL.
+# Infrastructure Aux Claviers Citoyens : API Spring Boot + PostgreSQL + Keycloak.
 # Paramétrage par variables d'environnement : .env (committé, valeurs de dev)
 # surchargé par .env.<environnement>.local (non committé). Voir DEPLOIEMENT.md.
 # Le schéma de la base est créé par l'API au démarrage (migrations Flyway).
@@ -11,8 +11,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB requis}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis}
+      KEYCLOAK_DB: ${KEYCLOAK_DB:-keycloak}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Crée la base de Keycloak au premier démarrage (volume vide)
+      - ./postgres/init-keycloak.sh:/docker-entrypoint-initdb.d/init-keycloak.sh:ro
     ports:
       # Exposé uniquement en local (psql, DBeaver...) ; l'API passe par le réseau interne.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
@@ -23,6 +26,36 @@ services:
       retries: 10
       start_period: 10s
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.4}
+    restart: unless-stopped
+    # start-dev en local ; "start" en production (voir DEPLOIEMENT.md). Le realm "acc" est importé s'il n'existe pas.
+    command: ["${KEYCLOAK_COMMANDE:-start-dev}", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${KEYCLOAK_DB:-keycloak}
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # URL publique de Keycloak (navigateur) : elle fixe l'émetteur "iss" des jetons
+      KC_HOSTNAME: ${KEYCLOAK_URL:?KEYCLOAK_URL requis}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # Compte d'administration de la console Keycloak (realm master), créé au premier démarrage
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?KEYCLOAK_ADMIN requis}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_MOT_DE_PASSE:?KEYCLOAK_ADMIN_MOT_DE_PASSE requis}
+      # Valeurs injectées dans keycloak/realm-acc.json à l'import
+      ACC_FRONT_URL: ${FRONT_URL:?FRONT_URL requis}
+      ACC_ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL requis}
+      ACC_ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?ADMIN_MOT_DE_PASSE requis}
+    volumes:
+      - ./keycloak/realm-acc.json:/opt/keycloak/data/import/realm-acc.json:ro
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+
   api:
     build: ./api
     image: acc-api:${API_IMAGE_TAG:-latest}
@@ -30,18 +63,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Les clés de Keycloak sont récupérées à la première requête authentifiée : pas d'attente de santé
+      keycloak:
+        condition: service_started
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       DATABASE_USER: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DONNEES_DEMO: ${DONNEES_DEMO:-true}
       SERVER_PORT: 8080
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
-      INSCRIPTIONS_OUVERTES: ${INSCRIPTIONS_OUVERTES:-true}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_URL}/realms/acc
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/acc/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: acc-api
       CORS_ORIGINES: ${CORS_ORIGINES:-http://localhost:5173}
-      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-8h}
     ports:
       - "${API_PORT:-8080}:8080"
 
