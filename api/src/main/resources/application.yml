@@ -17,22 +17,21 @@ spring:
     placeholders:
       # Insère le jeu de données de démonstration (R__donnees_demo.sql) si true
       donnees_demo: ${DONNEES_DEMO:true}
-  session:
-    jdbc:
-      initialize-schema: never
-    timeout: ${SESSION_TIMEOUT:8h}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Émetteur attendu dans la claim "iss" : URL publique du realm, telle que vue par le navigateur
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/acc}
+          # Clés de signature, récupérées par l'API (peut être une URL interne au réseau Docker)
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/acc/protocol/openid-connect/certs}
+          # Le jeton doit avoir été émis pour cette API (claim "aud")
+          audiences: ${KEYCLOAK_AUDIENCE:acc-api}
   jackson:
     default-property-inclusion: non_null
 
 server:
   port: ${SERVER_PORT:8080}
-  servlet:
-    session:
-      cookie:
-        name: ACC_SESSION
-        http-only: true
-        same-site: strict
-        secure: ${SESSION_COOKIE_SECURE:false}
   error:
     include-message: never
     include-stacktrace: never
@@ -48,8 +47,4 @@ management:
         enabled: true
 
 app:
-  inscriptions-ouvertes: ${INSCRIPTIONS_OUVERTES:true}
   cors-origines: ${CORS_ORIGINES:http://localhost:5173}
-  admin:
-    email: ${ADMIN_EMAIL:}
-    mot-de-passe: ${ADMIN_MOT_DE_PASSE:}

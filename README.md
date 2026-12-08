@@ -11,14 +11,15 @@ du projet *Aux Claviers Citoyens*.
 ```
 api/                      Code de l'API (Maven)
   src/main/java/fr/acc/api/
-    auth/                 Connexion, inscription, session
-    utilisateur/          Administrateurs
+    auth/                 Utilisateur courant, conversion des rôles Keycloak
     jeu/  joueur/  tournoi/  equipe/  round/  match/
     common/               Erreurs et réponses communes
-    config/               Sécurité, propriétés
-  src/main/resources/db/migration/   Migrations Flyway : schéma, sessions, données de démo
+    config/               Sécurité (resource server JWT), propriétés
+  src/main/resources/db/migration/   Migrations Flyway : schéma, données de démo
   Dockerfile
-compose.yaml              Infrastructure (API + PostgreSQL)
+keycloak/realm-acc.json   Realm Keycloak importé au premier démarrage (client, rôle admin, administrateur initial)
+postgres/                 Script de création de la base de Keycloak
+compose.yaml              Infrastructure (API + PostgreSQL + Keycloak)
 .env                      Variables par défaut (dev) — les .env.*.local ne sont pas committés
 .github/workflows/ci.yml  Intégration continue
 ```
@@ -26,36 +27,31 @@ compose.yaml              Infrastructure (API + PostgreSQL)
 Chaque feature regroupe dans un même dossier son modèle (`Tournoi`), son repository, son service, son contrôleur
 et ses DTO (`CreerTournoiRequest`, `TournoiResponse`…).
 
-## Authentification
+## Authentification (Keycloak)
 
-- Les **lectures (`GET`) sont libres** ; création, modification et suppression exigent un administrateur connecté.
-- La connexion ou l'inscription stocke l'authentification dans la **session HTTP**, persistée dans PostgreSQL
-  (tables `spring_session*`). Le cookie `ACC_SESSION` (`HttpOnly`, `SameSite=Strict`) est le jeton d'authentification :
-  il faut le renvoyer à chaque requête (`credentials: "include"` côté front).
-- Mots de passe hachés avec BCrypt, entre 8 et 48 caractères.
+Les comptes, la connexion et la déconnexion sont gérés par **Keycloak** (realm `acc`) ; l'API ne stocke aucun
+mot de passe et n'a pas de session.
+
+- Les **lectures (`GET`) sont libres** ; création, modification et suppression exigent le **rôle de realm `admin`**.
+- Le front se connecte via OpenID Connect (flux *Authorization Code* + PKCE) avec le client public `acc-front`,
+  par exemple avec la bibliothèque `keycloak-js` :
+  `url = KEYCLOAK_URL` (`http://localhost:8180` en dev), `realm = "acc"`, `clientId = "acc-front"`.
+- Chaque requête protégée envoie le jeton d'accès : `Authorization: Bearer <access_token>`.
+  L'API vérifie sa signature (clés du realm), son émetteur (`iss`), son audience (`acc-api`) et son expiration.
+- Les administrateurs se gèrent dans la console Keycloak (`http://localhost:8180/admin`, realm `acc`) :
+  créer l'utilisateur puis lui attribuer le rôle `admin`. L'inscription libre est désactivée.
 
 ## Contrat d'API
 
 Les dates sont au format `DD/MM/YYYY` et les identifiants sont des UUID (un identifiant mal formé renvoie 400). Les erreurs suivent le format
-`{ timestamp, status, error, message, champs? }` : 400 pour une donnée invalide, 401 si non authentifié,
-404 si la ressource est introuvable, 409 en cas de conflit (doublon, tournoi complet…).
+`{ timestamp, status, error, message, champs? }` : 400 pour une donnée invalide, 401 si jeton absent ou invalide,
+403 si le rôle `admin` manque, 404 si la ressource est introuvable, 409 en cas de conflit (doublon, tournoi complet…).
 
 ### Authentification — `/api/auth`
 
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| POST | `/connexion` | `{ email, motDePasse }` | 200 + utilisateur, 401 sinon |
-| POST | `/inscription` | `{ email, motDePasse, nom? }` | 201 + utilisateur, 401 sinon |
-| GET | `/moi` 🔒 | — | `{ id, email, nom }` |
-| POST | `/deconnexion` 🔒 | — | message |
-
-### Utilisateurs — `/api/utilisateurs` 🔒
-
-| Méthode | Route | Corps | Réponse |
-|---|---|---|---|
-| GET | `/{id}` | — | `{ id, email, nom }` |
-| PATCH | `/{id}` | `{ email?, nom? }` | utilisateur mis à jour |
-| PUT | `/{id}/mot-de-passe` | `{ motDePasse }` (8–48 car.) | message |
+| GET | `/moi` 🔑 | — | `{ id, email, nom, roles }` (lus dans le jeton ; `id` = identifiant Keycloak) |
 
 ### Jeux — `/api/jeux`
 
@@ -122,7 +118,7 @@ Les **évènements** d'un jeu (ex. : victoire → 3 pts, pentakill → 1 pt bonu
 | POST 🔒 | `/api/rounds/{roundId}/matchs/lot` | `[{ id?, numero, equipeIds }]` | 201 + round avec ses matchs |
 | DELETE 🔒 | `/api/rounds/{roundId}/matchs/{matchId}` | — | round avec ses matchs |
 
-🔒 = administrateur connecté requis.
+🔑 = jeton Keycloak valide requis · 🔒 = jeton avec le rôle `admin` requis.
 
 ## Développement local
 

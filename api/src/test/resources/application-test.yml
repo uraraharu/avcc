@@ -2,9 +2,3 @@ spring:
   flyway:
     placeholders:
       donnees_demo: false
-
-app:
-  inscriptions-ouvertes: true
-  admin:
-    email: admin@acc.test
-    mot-de-passe: motdepasse-admin

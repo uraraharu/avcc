@@ -1,0 +1,64 @@
+{
+  "realm": "acc",
+  "displayName": "Aux Claviers Citoyens",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Administrateur des tournois : création, modification et suppression" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "acc-front",
+      "name": "Front Aux Claviers Citoyens",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${ACC_FRONT_URL}",
+      "baseUrl": "/",
+      "redirectUris": ["${ACC_FRONT_URL}/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${ACC_FRONT_URL}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-acc-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "acc-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "${ACC_ADMIN_EMAIL}",
+      "email": "${ACC_ADMIN_EMAIL}",
+      "emailVerified": true,
+      "firstName": "Administrateur",
+      "lastName": "ACC",
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "${ACC_ADMIN_MOT_DE_PASSE}", "temporary": false }
+      ],
+      "realmRoles": ["default-roles-acc", "admin"]
+    }
+  ]
+}

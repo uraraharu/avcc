@@ -8,7 +8,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,11 +58,6 @@ public class GestionExceptionHandler {
     @ExceptionHandler(HandlerMethodValidationException.class)
     public ResponseEntity<ApiError> validationMethode(HandlerMethodValidationException e) {
         return reponse(HttpStatus.BAD_REQUEST, "Données invalides");
-    }
-
-    @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ApiError> nonAuthentifie(AuthenticationException e) {
-        return reponse(HttpStatus.UNAUTHORIZED, "Authentification refusée");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
