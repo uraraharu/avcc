@@ -1,0 +1,50 @@
+# Infrastructure Aux Claviers Citoyens : API Spring Boot + MongoDB.
+# Paramétrage par variables d'environnement : .env (committé, valeurs de dev)
+# surchargé par .env.<environnement>.local (non committé). Voir DEPLOIEMENT.md.
+
+services:
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?MONGO_ROOT_USER requis}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD requis}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:?MONGO_DATABASE requis}
+      # Lus par les scripts d'initialisation (mongo/init/*.js)
+      MONGO_APP_USER: ${MONGO_APP_USER:?MONGO_APP_USER requis}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD requis}
+      MONGO_SEED: ${MONGO_SEED:-true}
+    volumes:
+      - mongo-data:/data/db
+      - ./mongo/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Exposé uniquement en local (outils d'admin type Compass) ; l'API passe par le réseau interne.
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    build: ./api
+    image: acc-api:${API_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://${MONGO_APP_USER}:${MONGO_APP_PASSWORD}@mongo:27017/${MONGO_DATABASE}?authSource=${MONGO_DATABASE}
+      SERVER_PORT: 8080
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      INSCRIPTIONS_OUVERTES: ${INSCRIPTIONS_OUVERTES:-true}
+      CORS_ORIGINES: ${CORS_ORIGINES:-http://localhost:5173}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-8h}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  mongo-data:

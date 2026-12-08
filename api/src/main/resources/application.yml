@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: acc-api
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/acc}
+      auto-index-creation: true
+  session:
+    mongodb:
+      collection-name: sessions
+    timeout: ${SESSION_TIMEOUT:8h}
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: ACC_SESSION
+        http-only: true
+        same-site: strict
+        secure: ${SESSION_COOKIE_SECURE:false}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  inscriptions-ouvertes: ${INSCRIPTIONS_OUVERTES:true}
+  cors-origines: ${CORS_ORIGINES:http://localhost:5173}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    mot-de-passe: ${ADMIN_MOT_DE_PASSE:}

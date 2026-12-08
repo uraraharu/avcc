@@ -1,0 +1,10 @@
+cdc.pdf
+
+# Variables d'environnement spécifiques (secrets) — seul .env est committé
+.env.*.local
+
+# Build / IDE
+api/target/
+.idea/
+*.iml
+.vscode/
