@@ -22,6 +22,7 @@
         <zonky.version>2.6.0</zonky.version>
         <zonky.postgres.version>2.1.0</zonky.postgres.version>
         <jacoco.version>0.8.12</jacoco.version>
+        <wiremock.version>3.13.1</wiremock.version>
     </properties>
 
     <dependencies>
@@ -63,6 +64,12 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- Jeton du compte de service (client_credentials) pour l'API d'administration de Keycloak -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
@@ -83,6 +90,13 @@
             <groupId>io.zonky.test</groupId>
             <artifactId>embedded-postgres</artifactId>
             <version>${zonky.postgres.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Keycloak simulé par un serveur HTTP local dans les tests (pas de Docker) -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

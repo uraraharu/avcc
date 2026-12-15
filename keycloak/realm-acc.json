@@ -45,9 +45,31 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "acc-api-admin",
+      "name": "API Aux Claviers Citoyens - administration des comptes",
+      "description": "Compte de service de l'API : lecture et modification des utilisateurs du realm",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ACC_API_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
     }
   ],
   "users": [
+    {
+      "username": "service-account-acc-api-admin",
+      "enabled": true,
+      "serviceAccountClientId": "acc-api-admin",
+      "clientRoles": {
+        "realm-management": ["view-users", "manage-users"]
+      }
+    },
     {
       "username": "${ACC_ADMIN_EMAIL}",
       "email": "${ACC_ADMIN_EMAIL}",
