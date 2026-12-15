@@ -27,6 +27,17 @@ spring:
           jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/acc/protocol/openid-connect/certs}
           # Le jeton doit avoir été émis pour cette API (claim "aud")
           audiences: ${KEYCLOAK_AUDIENCE:acc-api}
+      # Compte de service de l'API (client confidentiel Keycloak) : administration des comptes utilisateurs
+      client:
+        registration:
+          keycloak-admin:
+            provider: keycloak-admin
+            client-id: ${KEYCLOAK_CLIENT_API_ID:acc-api-admin}
+            client-secret: ${KEYCLOAK_CLIENT_API_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak-admin:
+            token-uri: ${app.keycloak.url}/realms/${app.keycloak.realm}/protocol/openid-connect/token
   jackson:
     default-property-inclusion: non_null
 
@@ -48,3 +59,7 @@ management:
 
 app:
   cors-origines: ${CORS_ORIGINES:http://localhost:5173}
+  keycloak:
+    # URL de Keycloak vue par l'API (réseau interne Docker en déploiement)
+    url: ${KEYCLOAK_INTERNE_URL:http://localhost:8180}
+    realm: acc

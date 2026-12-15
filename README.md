@@ -12,6 +12,7 @@ du projet *Aux Claviers Citoyens*.
 api/                      Code de l'API (Maven)
   src/main/java/fr/acc/api/
     auth/                 Utilisateur courant, conversion des rôles Keycloak
+    utilisateur/          Gestion des comptes via l'API d'administration Keycloak
     jeu/  joueur/  tournoi/  equipe/  round/  match/
     common/               Erreurs et réponses communes
     config/               Sécurité (resource server JWT), propriétés
@@ -52,6 +53,19 @@ Les dates sont au format `DD/MM/YYYY` et les identifiants sont des UUID (un iden
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
 | GET | `/moi` 🔑 | — | `{ id, email, nom, roles }` (lus dans le jeton ; `id` = identifiant Keycloak) |
+
+### Utilisateurs — `/api/utilisateurs`
+
+Les comptes sont stockés dans Keycloak : l'API les lit et les modifie via l'API d'administration de Keycloak,
+avec son compte de service `acc-api-admin`. `id` = identifiant Keycloak (le `id` renvoyé par `/api/auth/moi`).
+
+| Méthode | Route | Corps | Réponse |
+|---|---|---|---|
+| GET 🔑 | `/{id}` | — | `{ id, email, nom }` |
+| PATCH 👤 | `/{id}` | `{ email?, nom? }` | utilisateur mis à jour (409 si l'e-mail est déjà pris) |
+| PUT 👤 | `/{id}/mot-de-passe` | `{ motDePasse }` (8 à 48 caractères) | message |
+
+502 si Keycloak est injoignable ou refuse le compte de service.
 
 ### Jeux — `/api/jeux`
 
@@ -118,7 +132,7 @@ Les **évènements** d'un jeu (ex. : victoire → 3 pts, pentakill → 1 pt bonu
 | POST 🔒 | `/api/rounds/{roundId}/matchs/lot` | `[{ id?, numero, equipeIds }]` | 201 + round avec ses matchs |
 | DELETE 🔒 | `/api/rounds/{roundId}/matchs/{matchId}` | — | round avec ses matchs |
 
-🔑 = jeton Keycloak valide requis · 🔒 = jeton avec le rôle `admin` requis.
+🔑 = jeton Keycloak valide requis · 👤 = le titulaire du compte ou un `admin` · 🔒 = jeton avec le rôle `admin` requis.
 
 ## Développement local
 

@@ -21,7 +21,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
- * API en consultation libre (GET), écritures réservées au rôle Keycloak {@code admin}.
+ * API en consultation libre (GET), écritures réservées au rôle Keycloak {@code admin}. Exception : les comptes
+ * ({@code /api/utilisateurs}) exigent un utilisateur connecté, même en lecture.
  *
  * <p>L'API est un <em>resource server</em> OAuth 2 sans état : chaque requête protégée porte un jeton d'accès
  * Keycloak ({@code Authorization: Bearer ...}) dont la signature (JWKS), l'émetteur et l'audience sont vérifiés.
@@ -49,6 +50,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/api/auth/moi").authenticated()
+                        // Comptes : tout utilisateur connecté ; propriétaire ou admin vérifié par le service
+                        .requestMatchers("/api/utilisateurs/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .anyRequest().hasRole(ROLE_ADMIN))
                 .oauth2ResourceServer(oauth2 -> oauth2

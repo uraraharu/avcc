@@ -35,6 +35,7 @@ Java et Maven ne sont **pas** nécessaires sur le serveur : l'image de l'API est
 | `KEYCLOAK_URL` | URL **publique** de Keycloak (vue par le navigateur) ; fixe l'émetteur des jetons vérifié par l'API | `http://localhost:8180` |
 | `KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_MOT_DE_PASSE` | Compte de la console d'administration Keycloak (realm `master`) | `admin` / `dev-keycloak-a-changer` |
 | `ADMIN_EMAIL` / `ADMIN_MOT_DE_PASSE` | Administrateur des tournois (rôle `admin`) créé lors de l'import du realm `acc` | `admin@acc.local` / `dev-admin-a-changer` |
+| `KEYCLOAK_CLIENT_API_SECRET` | Secret du client confidentiel `acc-api-admin` (compte de service de l'API pour gérer les comptes) ; partagé par Keycloak et l'API | `dev-client-api-a-changer` |
 | `FRONT_URL` | URL du front : redirections OIDC autorisées pour le client `acc-front` | `http://localhost:5173` |
 | `API_PORT` | Port d'écoute de l'API sur l'hôte | `8080` |
 | `CORS_ORIGINES` | Origines du front autorisées (séparées par des virgules) | `http://localhost:5173` |
@@ -60,14 +61,22 @@ Le realm [`keycloak/realm-acc.json`](keycloak/realm-acc.json) est importé **au 
 - le rôle de realm `admin`, requis par l'API pour toute écriture ;
 - le client public `acc-front` (flux *Authorization Code* + PKCE S256), avec un mappeur qui ajoute l'audience
   `acc-api` attendue par l'API ;
-- l'administrateur initial `ADMIN_EMAIL` / `ADMIN_MOT_DE_PASSE`.
+- l'administrateur initial `ADMIN_EMAIL` / `ADMIN_MOT_DE_PASSE` ;
+- le client confidentiel `acc-api-admin` (secret `KEYCLOAK_CLIENT_API_SECRET`), dont le compte de service a les
+  rôles `realm-management` `view-users` et `manage-users` : l'API s'en sert pour `/api/utilisateurs`.
 
-L'API ne contacte Keycloak que pour récupérer ses clés publiques (JWKS), par le réseau interne Docker
-(`http://keycloak:8080`). Les jetons doivent avoir pour émetteur `KEYCLOAK_URL/realms/acc` : le front doit donc
+L'API contacte Keycloak par le réseau interne Docker (`http://keycloak:8080`, variable `KEYCLOAK_INTERNE_URL`)
+pour récupérer ses clés publiques (JWKS) et pour gérer les comptes (API d'administration). Les jetons doivent avoir pour émetteur `KEYCLOAK_URL/realms/acc` : le front doit donc
 utiliser exactement `KEYCLOAK_URL`.
 
 Ajouter un administrateur : console Keycloak → realm `acc` → *Users* → *Add user*, puis *Credentials* (mot de passe)
 et *Role mapping* → `admin`.
+
+> **Realm déjà importé avant l'ajout de `acc-api-admin`** : l'import ne modifie pas un realm existant. Créer le
+> client à la main dans la console (realm `acc` → *Clients* → *Create client* `acc-api-admin`,
+> *Client authentication* activé, seul *Service accounts roles* coché), copier son secret (onglet *Credentials*)
+> dans `KEYCLOAK_CLIENT_API_SECRET`, puis onglet *Service accounts roles* → *Assign role* → filtrer par client →
+> `realm-management` : `view-users` et `manage-users`.
 
 > **Volume PostgreSQL existant** : le script [`postgres/init-keycloak.sh`](postgres/init-keycloak.sh) ne s'exécute
 > que sur un volume vide. Sur une installation antérieure à Keycloak, créer la base une fois :

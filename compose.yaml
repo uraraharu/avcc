@@ -51,6 +51,7 @@ services:
       ACC_FRONT_URL: ${FRONT_URL:?FRONT_URL requis}
       ACC_ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL requis}
       ACC_ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:?ADMIN_MOT_DE_PASSE requis}
+      ACC_API_CLIENT_SECRET: ${KEYCLOAK_CLIENT_API_SECRET:?KEYCLOAK_CLIENT_API_SECRET requis}
     volumes:
       - ./keycloak/realm-acc.json:/opt/keycloak/data/import/realm-acc.json:ro
     ports:
@@ -75,6 +76,9 @@ services:
       KEYCLOAK_ISSUER_URI: ${KEYCLOAK_URL}/realms/acc
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/acc/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: acc-api
+      # Administration des comptes (API d'administration Keycloak, par le réseau interne)
+      KEYCLOAK_INTERNE_URL: http://keycloak:8080
+      KEYCLOAK_CLIENT_API_SECRET: ${KEYCLOAK_CLIENT_API_SECRET}
       CORS_ORIGINES: ${CORS_ORIGINES:-http://localhost:5173}
     ports:
       - "${API_PORT:-8080}:8080"

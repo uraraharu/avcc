@@ -8,6 +8,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -40,6 +41,17 @@ public class GestionExceptionHandler {
     @ExceptionHandler(ConflitException.class)
     public ResponseEntity<ApiError> conflit(ConflitException e) {
         return reponse(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /** Action réservée au propriétaire du compte ou à un administrateur. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> accesRefuse(AccessDeniedException e) {
+        return reponse(HttpStatus.FORBIDDEN, "Accès refusé");
+    }
+
+    @ExceptionHandler(ServiceExterneIndisponibleException.class)
+    public ResponseEntity<ApiError> serviceExterne(ServiceExterneIndisponibleException e) {
+        return reponse(HttpStatus.BAD_GATEWAY, e.getMessage());
     }
 
     /** Contrainte SQL violée (unicité, clé étrangère...), ex. : deux requêtes simultanées avec le même e-mail. */
